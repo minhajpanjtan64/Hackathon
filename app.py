@@ -19,7 +19,7 @@ except Exception:
 
 
 DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
-DEFAULT_CSV_PATH = "data.csv"  # <-- CHANGED: your file is data.csv in repo root
+DEFAULT_CSV_PATH = "data.csv"  # you saved it as data.csv in repo root
 
 _OCR_READER = None
 _DB = None
@@ -33,11 +33,18 @@ def load_ocr_reader():
 
 
 def load_db(csv_path: str = DEFAULT_CSV_PATH) -> pd.DataFrame:
+    """
+    Robust CSV loader:
+    - Works with your current file name: data.csv
+    - Avoids crashes from malformed lines (commas inside fields) by skipping bad lines
+    - Ensures required columns exist
+    """
     global _DB
     if _DB is not None:
         return _DB
 
     expected_cols = ["brand_name", "active_ingredient", "strength", "dosage_form", "notes"]
+
     if not os.path.exists(csv_path):
         empty = pd.DataFrame(columns=expected_cols)
         empty["brand_norm"] = []
@@ -47,7 +54,13 @@ def load_db(csv_path: str = DEFAULT_CSV_PATH) -> pd.DataFrame:
         _DB = empty
         return _DB
 
-    df = pd.read_csv(csv_path).fillna("")
+    # Robust read: skip malformed rows instead of crashing
+    df = pd.read_csv(
+        csv_path,
+        engine="python",
+        on_bad_lines="skip",
+    ).fillna("")
+
     for col in expected_cols:
         if col not in df.columns:
             df[col] = ""
@@ -125,6 +138,9 @@ Rules:
     return json.loads(resp.choices[0].message.content)
 
 
+# -----------------------------
+# OCR + parsing
+# -----------------------------
 STRENGTH_RE = re.compile(r"(?P<val>\d+(\.\d+)?)\s*(?P<unit>mg|mcg|g|ml)\b", flags=re.IGNORECASE)
 EXP_RE = re.compile(
     r"\b(exp|expiry|expires)\b[:\-\s]*([0-3]?\d[\/\-\.\s][01]?\d[\/\-\.\s](\d{2}|\d{4})|[01]?\d[\/\-\.\s](\d{2}|\d{4})|(\d{2}|\d{4}))",
@@ -254,8 +270,8 @@ def analyze_medicine(image, typed_name: str, input_mode: str, use_ai: bool, mode
     if db.empty:
         return (
             "### Missing dataset\n"
-            f"Could not find **{DEFAULT_CSV_PATH}** in the repository.\n\n"
-            "Fix: make sure your CSV file is uploaded with this exact name in the Space files.",
+            f"Could not find **{DEFAULT_CSV_PATH}** in the repo.\n\n"
+            "Fix: Upload your CSV as `data.csv` (repo root).",
             {"error": "dataset_missing", "expected_path": DEFAULT_CSV_PATH},
             pd.DataFrame(),
             [{"level": "HIGH", "message": f"Dataset missing: upload {DEFAULT_CSV_PATH}"}],
@@ -277,7 +293,18 @@ def analyze_medicine(image, typed_name: str, input_mode: str, use_ai: bool, mode
         else:
             pil_img = Image.open(image)
 
-        ocr_items = run_ocr(pil_img)
+        try:
+            ocr_items = run_ocr(pil_img)
+        except Exception as e:
+            return (
+                f"### OCR error\n{e}",
+                {"error": str(e)},
+                pd.DataFrame(),
+                [{"level": "HIGH", "message": "OCR failed. Try typed mode or use a clearer image."}],
+                "",
+                {},
+            )
+
         parsed.update(parse_fields(ocr_items))
         parsed["overall_ocr_confidence"] = estimate_overall_confidence(ocr_items)
         query_text = str(parsed.get("ocr_joined", ""))
@@ -292,14 +319,14 @@ def analyze_medicine(image, typed_name: str, input_mode: str, use_ai: bool, mode
     if show_ocr and ocr_items:
         ocr_md = "\n".join([f"- {t} (conf {c:.2f})" for t, c in ocr_items[:80]])
 
-    warnings = build_warnings(str(parsed.get("expiry_guess", "")), str(parsed.get("strength_guess", "")))
-
     if row is None:
+        warnings = build_warnings(str(parsed.get("expiry_guess", "")), str(parsed.get("strength_guess", "")))
         identified_md = (
             "### Result\n"
             "**No confident match found.**\n\n"
             f"- Match score: **{score}/100**\n"
             f"- OCR confidence (approx): **{parsed.get('overall_ocr_confidence', 0.0):.2f}**\n"
+            "\nTip: Try typing a brand like **Panadol** to test quickly."
         )
         return identified_md, parsed, pd.DataFrame(), warnings, ocr_md, {}
 
@@ -343,7 +370,7 @@ DESCRIPTION = """
 # DawaCheck PK — AI Medicine Scanner & Substitute Finder
 
 Upload a medicine box/strip photo (OCR) **or** type a brand name.
-The app extracts packaging info (expiry/strength/batch), finds the closest match from a dataset,
+The app extracts packaging info (expiry/strength/batch), finds the closest match from your dataset (`data.csv`),
 suggests substitutes with the same active ingredient, and (optionally) generates user-friendly guidance using Groq.
 
 **Disclaimer:** Informational only. Not medical advice.
@@ -374,8 +401,8 @@ with gr.Blocks(title="DawaCheck PK") as demo:
             gr.Markdown(
                 f"""
 **Dataset**
-- Current expected file: `{DEFAULT_CSV_PATH}`
-- You said you saved it as `data.csv` — this code reads `data.csv` now.
+- File you are using: `{DEFAULT_CSV_PATH}`
+- If your CSV contains commas inside text fields, the loader will skip broken rows to avoid crashing.
 """
             )
 
