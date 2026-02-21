@@ -18,15 +18,9 @@ except Exception:
     Groq = None
 
 
-# -----------------------------
-# Config
-# -----------------------------
 DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
+DEFAULT_CSV_PATH = "data.csv"  # <-- CHANGED: your file is data.csv in repo root
 
-
-# -----------------------------
-# Lazy singletons (fast enough for Spaces)
-# -----------------------------
 _OCR_READER = None
 _DB = None
 
@@ -38,28 +32,37 @@ def load_ocr_reader():
     return _OCR_READER
 
 
-def load_db(csv_path: str = "data/medicines_pk.csv") -> pd.DataFrame:
+def load_db(csv_path: str = DEFAULT_CSV_PATH) -> pd.DataFrame:
     global _DB
-    if _DB is None:
-        df = pd.read_csv(csv_path).fillna("")
-        for col in ["brand_name", "active_ingredient", "strength", "dosage_form", "notes"]:
-            if col not in df.columns:
-                df[col] = ""
-            df[col] = df[col].astype(str)
+    if _DB is not None:
+        return _DB
 
-        df["brand_norm"] = df["brand_name"].str.lower().str.strip()
-        df["api_norm"] = df["active_ingredient"].str.lower().str.strip()
-        df["strength_norm"] = df["strength"].str.lower().str.replace(" ", "").str.strip()
-        df["form_norm"] = df["dosage_form"].str.lower().str.strip()
-        _DB = df
+    expected_cols = ["brand_name", "active_ingredient", "strength", "dosage_form", "notes"]
+    if not os.path.exists(csv_path):
+        empty = pd.DataFrame(columns=expected_cols)
+        empty["brand_norm"] = []
+        empty["api_norm"] = []
+        empty["strength_norm"] = []
+        empty["form_norm"] = []
+        _DB = empty
+        return _DB
+
+    df = pd.read_csv(csv_path).fillna("")
+    for col in expected_cols:
+        if col not in df.columns:
+            df[col] = ""
+        df[col] = df[col].astype(str)
+
+    df["brand_norm"] = df["brand_name"].str.lower().str.strip()
+    df["api_norm"] = df["active_ingredient"].str.lower().str.strip()
+    df["strength_norm"] = df["strength"].str.lower().str.replace(" ", "").str.strip()
+    df["form_norm"] = df["dosage_form"].str.lower().str.strip()
+
+    _DB = df
     return _DB
 
 
-# -----------------------------
-# Groq
-# -----------------------------
 def get_groq_key() -> Optional[str]:
-    # HF Spaces: Settings -> Secrets -> GROQ_API_KEY
     return os.getenv("GROQ_API_KEY")
 
 
@@ -86,9 +89,9 @@ def groq_explain_json(
     excerpt = (ocr_excerpt or "").strip()[:1200]
 
     system = (
-        "You are a careful clinical-information assistant. Provide educational info only; not medical advice. "
+        "You are a careful clinical-information assistant. Educational info only; not medical advice. "
         "Do NOT provide dosing instructions. Do NOT diagnose. Do NOT make definitive authenticity claims. "
-        "Be concise, user-friendly, and cautious. Return STRICT JSON only."
+        "Return STRICT JSON only."
     )
 
     user = f"""
@@ -122,9 +125,6 @@ Rules:
     return json.loads(resp.choices[0].message.content)
 
 
-# -----------------------------
-# OCR + parsing
-# -----------------------------
 STRENGTH_RE = re.compile(r"(?P<val>\d+(\.\d+)?)\s*(?P<unit>mg|mcg|g|ml)\b", flags=re.IGNORECASE)
 EXP_RE = re.compile(
     r"\b(exp|expiry|expires)\b[:\-\s]*([0-3]?\d[\/\-\.\s][01]?\d[\/\-\.\s](\d{2}|\d{4})|[01]?\d[\/\-\.\s](\d{2}|\d{4})|(\d{2}|\d{4}))",
@@ -138,7 +138,7 @@ def run_ocr(pil_image: Image.Image) -> List[Tuple[str, float]]:
     rgb = np.array(pil_image.convert("RGB"))
     results = reader.readtext(rgb)
     items: List[Tuple[str, float]] = []
-    for bbox, text, conf in results:
+    for _, text, conf in results:
         t = (text or "").strip()
         if t:
             items.append((t, float(conf)))
@@ -199,10 +199,9 @@ def try_parse_date_loose(s: str) -> Optional[date]:
     return None
 
 
-# -----------------------------
-# Matching + substitutes
-# -----------------------------
 def find_best_brand_match(db: pd.DataFrame, query_text: str) -> Tuple[Optional[pd.Series], int]:
+    if db.empty:
+        return None, 0
     if not query_text.strip():
         return None, 0
     match = process.extractOne(query_text, db["brand_name"].tolist(), scorer=fuzz.WRatio)
@@ -213,6 +212,8 @@ def find_best_brand_match(db: pd.DataFrame, query_text: str) -> Tuple[Optional[p
 
 
 def find_substitutes(db: pd.DataFrame, active_ingredient: str, strength: str, top_k: int = 10) -> pd.DataFrame:
+    if db.empty:
+        return db
     api_norm = (active_ingredient or "").lower().strip()
     strength_norm = normalize_strength(strength)
 
@@ -247,27 +248,20 @@ def build_warnings(expiry_guess: str, strength_guess: str) -> List[Dict[str, str
     return warnings
 
 
-# -----------------------------
-# Main Gradio handler
-# -----------------------------
-def analyze_medicine(
-    image,
-    typed_name: str,
-    input_mode: str,
-    use_ai: bool,
-    model: str,
-    show_ocr: bool,
-):
-    """
-    Outputs:
-    1) Identified markdown
-    2) Extracted parsed JSON
-    3) Substitutes dataframe
-    4) Warnings JSON
-    5) OCR text markdown
-    6) AI JSON
-    """
+def analyze_medicine(image, typed_name: str, input_mode: str, use_ai: bool, model: str, show_ocr: bool):
     db = load_db()
+
+    if db.empty:
+        return (
+            "### Missing dataset\n"
+            f"Could not find **{DEFAULT_CSV_PATH}** in the repository.\n\n"
+            "Fix: make sure your CSV file is uploaded with this exact name in the Space files.",
+            {"error": "dataset_missing", "expected_path": DEFAULT_CSV_PATH},
+            pd.DataFrame(),
+            [{"level": "HIGH", "message": f"Dataset missing: upload {DEFAULT_CSV_PATH}"}],
+            "",
+            {},
+        )
 
     ocr_items: List[Tuple[str, float]] = []
     parsed: Dict[str, object] = {"strength_guess": "", "expiry_guess": "", "batch_guess": "", "ocr_joined": ""}
@@ -276,13 +270,11 @@ def analyze_medicine(
     if input_mode == "Upload Image (OCR)":
         if image is None:
             return "Upload an image first.", {}, pd.DataFrame(), [], "", {}
-        # image may be numpy array
         if isinstance(image, np.ndarray):
             pil_img = Image.fromarray(image.astype("uint8"))
         elif isinstance(image, Image.Image):
             pil_img = image
         else:
-            # last resort
             pil_img = Image.open(image)
 
         ocr_items = run_ocr(pil_img)
@@ -299,8 +291,6 @@ def analyze_medicine(
     ocr_md = ""
     if show_ocr and ocr_items:
         ocr_md = "\n".join([f"- {t} (conf {c:.2f})" for t, c in ocr_items[:80]])
-        if len(ocr_items) > 80:
-            ocr_md += f"\n\n(Showing first 80 lines out of {len(ocr_items)})"
 
     warnings = build_warnings(str(parsed.get("expiry_guess", "")), str(parsed.get("strength_guess", "")))
 
@@ -309,10 +299,7 @@ def analyze_medicine(
             "### Result\n"
             "**No confident match found.**\n\n"
             f"- Match score: **{score}/100**\n"
-            f"- OCR confidence (approx): **{parsed.get('overall_ocr_confidence', 0.0):.2f}**\n\n"
-            "Tips:\n"
-            "- Try a clearer photo (straight, good lighting)\n"
-            "- Or type the brand name exactly\n"
+            f"- OCR confidence (approx): **{parsed.get('overall_ocr_confidence', 0.0):.2f}**\n"
         )
         return identified_md, parsed, pd.DataFrame(), warnings, ocr_md, {}
 
@@ -330,10 +317,10 @@ def analyze_medicine(
         f"- **Form:** {form}\n"
         f"- **Notes:** {notes}\n"
         f"- **Match score:** {score}/100\n"
-        f"- **OCR confidence (approx):** {parsed.get('overall_ocr_confidence', 0.0):.2f}\n"
     )
 
     subs = find_substitutes(db, api, strength, top_k=10)
+    warnings = build_warnings(str(parsed.get("expiry_guess", "")), str(parsed.get("strength_guess", "")) or strength)
 
     ai_payload: Dict[str, object] = {}
     if use_ai:
@@ -352,17 +339,14 @@ def analyze_medicine(
     return identified_md, parsed, subs, warnings, ocr_md, ai_payload
 
 
-# -----------------------------
-# Gradio UI
-# -----------------------------
 DESCRIPTION = """
 # DawaCheck PK — AI Medicine Scanner & Substitute Finder
 
 Upload a medicine box/strip photo (OCR) **or** type a brand name.
-The app extracts packaging info (expiry/strength/batch), finds the closest match from a Pakistan-focused dataset,
+The app extracts packaging info (expiry/strength/batch), finds the closest match from a dataset,
 suggests substitutes with the same active ingredient, and (optionally) generates user-friendly guidance using Groq.
 
-**Disclaimer:** Informational only. Not medical advice. Always confirm with a qualified doctor/pharmacist.
+**Disclaimer:** Informational only. Not medical advice.
 """
 
 with gr.Blocks(title="DawaCheck PK") as demo:
@@ -376,10 +360,7 @@ with gr.Blocks(title="DawaCheck PK") as demo:
                 label="Input mode",
             )
             image = gr.Image(type="numpy", label="Upload medicine image", height=280)
-            typed_name = gr.Textbox(
-                label="Type brand name (optional)",
-                placeholder="e.g., Panadol, Brufen, Augmentin",
-            )
+            typed_name = gr.Textbox(label="Type brand name (optional)", placeholder="e.g., Panadol, Brufen, Augmentin")
 
             use_ai = gr.Checkbox(value=True, label="Use AI explanation (Groq)")
             model = gr.Dropdown(
@@ -388,14 +369,13 @@ with gr.Blocks(title="DawaCheck PK") as demo:
                 label="Groq model",
             )
             show_ocr = gr.Checkbox(value=True, label="Show OCR raw text")
-
             run_btn = gr.Button("Analyze", variant="primary")
 
             gr.Markdown(
-                """
-**Groq setup**
-- In HuggingFace Space → Settings → Secrets → add `GROQ_API_KEY`
-- If missing, AI output will show an error, but the rest of the app still works.
+                f"""
+**Dataset**
+- Current expected file: `{DEFAULT_CSV_PATH}`
+- You said you saved it as `data.csv` — this code reads `data.csv` now.
 """
             )
 
@@ -413,7 +393,5 @@ with gr.Blocks(title="DawaCheck PK") as demo:
         outputs=[identified_md, extracted_json, substitutes_df, warnings_json, ocr_text, ai_json],
     )
 
-
 if __name__ == "__main__":
-    # Gradio 6+: pass theme to launch(), not Blocks()
     demo.launch(theme=gr.themes.Soft(), ssr_mode=False)
