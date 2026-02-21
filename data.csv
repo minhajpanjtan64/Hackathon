@@ -1,106 +1,91 @@
 brand_name,active_ingredient,strength,dosage_form,notes
-Panadol,Paracetamol,500 mg,Tablet,Pain/fever
-Panadol Extra,Paracetamol + Caffeine,500 mg + 65 mg,Tablet,Pain/headache
-Calpol,Paracetamol,120 mg/5 ml,Syrup,Pain/fever (pediatric)
-Calpol,Paracetamol,250 mg/5 ml,Syrup,Pain/fever (pediatric)
-Febrol,Paracetamol,500 mg,Tablet,Pain/fever
-Adol,Paracetamol,500 mg,Tablet,Pain/fever
-Brufen,Ibuprofen,400 mg,Tablet,Pain/inflammation
-Brufen,Ibuprofen,200 mg,Tablet,Pain/inflammation
-Nurofen,Ibuprofen,200 mg,Tablet,Pain/inflammation
-Ponstan,Mefenamic Acid,250 mg,Capsule,Pain (Rx in many cases)
-Synflex,Naproxen,500 mg,Tablet,Pain/inflammation
-Disprin,Aspirin,300 mg,Tablet,Pain/fever (not for some conditions)
-Loprin,Aspirin,75 mg,Tablet,Anti-platelet (Rx)
-Cardispin,Aspirin,75 mg,Tablet,Anti-platelet (Rx)
-Plavix,Clopidogrel,75 mg,Tablet,Anti-platelet (Rx)
-Clopid,Clopidogrel,75 mg,Tablet,Anti-platelet (Rx)
-Augmentin,Amoxicillin + Clavulanate,625 mg,Tablet,Antibiotic (Rx)
-Amoxil,Amoxicillin,500 mg,Capsule,Antibiotic (Rx)
-Amoxil,Amoxicillin,250 mg/5 ml,Suspension,Antibiotic (Rx)
-Keflex,Cephalexin,500 mg,Capsule,Antibiotic (Rx)
-Zithromax,Azithromycin,500 mg,Tablet,Antibiotic (Rx)
-Zithromax,Azithromycin,200 mg/5 ml,Suspension,Antibiotic (Rx)
-Flagyl,Metronidazole,400 mg,Tablet,Antibiotic/antiprotozoal (Rx)
-Septran,Co-trimoxazole (Sulfamethoxazole + Trimethoprim),800/160 mg,Tablet,Antibiotic (Rx)
-Ciprobay,Ciprofloxacin,500 mg,Tablet,Antibiotic (Rx)
-Doxycycline,Doxycycline,100 mg,Capsule,Antibiotic (Rx)
-Risek,Omeprazole,20 mg,Capsule,Acidity/GERD
-Prilosec,Omeprazole,20 mg,Capsule,Acidity/GERD
-Nexium,Esomeprazole,20 mg,Tablet,Acidity/GERD
-Nexium,Esomeprazole,40 mg,Tablet,Acidity/GERD
-Pantop,Pantoprazole,40 mg,Tablet,Acidity/GERD
-Losec,Omeprazole,20 mg,Capsule,Acidity/GERD
-Gaviscon,Alginate + Antacid,10 ml,Suspension,Heartburn/indigestion
-Motilium,Domperidone,10 mg,Tablet,Nausea (Rx/precautions)
-Gravinate,Dimenhydrinate,50 mg,Tablet,Nausea/motion sickness
+Panadol,Paracetamol,500 mg,Tablet,Pain and fever
+Panadol Extra,Paracetamol + Caffeine,500 mg + 65 mg,Tablet,Headache and pain relief
+Calpol,Paracetamol,120 mg/5 ml,Syrup,Pediatric pain and fever
+Calpol,Paracetamol,250 mg/5 ml,Syrup,Pediatric pain and fever
+Febrol,Paracetamol,500 mg,Tablet,Pain and fever
+Adol,Paracetamol,500 mg,Tablet,Pain and fever
+Brufen,Ibuprofen,200 mg,Tablet,Pain and inflammation
+Brufen,Ibuprofen,400 mg,Tablet,Pain and inflammation
+Nurofen,Ibuprofen,200 mg,Tablet,Pain and inflammation
+Ponstan,Mefenamic Acid,250 mg,Capsule,Pain relief use with caution
+Ponstan Forte,Mefenamic Acid,500 mg,Tablet,Pain relief use with caution
+Cataflam,Diclofenac,50 mg,Tablet,Pain and inflammation precautions apply
+Voltaren,Diclofenac,50 mg,Tablet,Pain and inflammation precautions apply
+Voltral,Diclofenac,50 mg,Tablet,Pain and inflammation precautions apply
+Tramal,Tramadol,50 mg,Capsule,Pain relief controlled medicine
+Ultram,Tramadol,50 mg,Tablet,Pain relief controlled medicine
+Risek,Omeprazole,20 mg,Capsule,Acidity and GERD
+Losec,Omeprazole,20 mg,Capsule,Acidity and GERD
+Nexium,Esomeprazole,20 mg,Tablet,Acidity and GERD
+Nexium,Esomeprazole,40 mg,Tablet,Acidity and GERD
+Pantop,Pantoprazole,40 mg,Tablet,Acidity and GERD
+Gaviscon,Alginate + Antacid,10 ml,Suspension,Heartburn and indigestion
+Motilium,Domperidone,10 mg,Tablet,Nausea precautions apply
 Buscopan,Hyoscine Butylbromide,10 mg,Tablet,Abdominal cramps
-Imodium,Loperamide,2 mg,Capsule,Diarrhea (use cautiously)
-ORSL,Oral Rehydration Salts,1 sachet,Sachet,Dehydration
-Ventolin,Salbutamol,100 mcg,Inhaler,Asthma relief
-Ventolin,Salbutamol,2 mg/5 ml,Syrup,Bronchodilator
-Asmalin,Salbutamol,2 mg/5 ml,Syrup,Bronchodilator
-Seretide,Fluticasone + Salmeterol,250/50,Inhaler,Asthma/COPD controller (Rx)
-Singulair,Montelukast,10 mg,Tablet,Allergy/asthma (Rx)
-Zyrtec,Cetirizine,10 mg,Tablet,Allergy
-Zyrtec,Cetirizine,5 mg/5 ml,Syrup,Allergy (pediatric)
-Telfast,Fexofenadine,120 mg,Tablet,Allergy
-Telfast,Fexofenadine,180 mg,Tablet,Allergy
-Claritin,Loratadine,10 mg,Tablet,Allergy
-Avil,Pheniramine,25 mg,Tablet,Allergy (sedating)
-Benadryl,Diphenhydramine,12.5 mg/5 ml,Syrup,Allergy/cough (sedating)
-Brufencold,Ibuprofen + Pseudoephedrine,200 mg + 30 mg,Tablet,Cold symptoms (precautions)
-Rhinathiol,Carbocisteine,250 mg/5 ml,Syrup,Mucolytic
+Imodium,Loperamide,2 mg,Capsule,Diarrhea use cautiously
+ORSL,Oral Rehydration Salts,1 sachet,Sachet,Dehydration support
+Ventolin,Salbutamol,100 mcg,Inhaler,Asthma relief inhaler
+Asmalin,Salbutamol,2 mg/5 ml,Syrup,Bronchodilator syrup
+Seretide,Fluticasone + Salmeterol,250/50,Inhaler,Asthma controller prescription only
+Singulair,Montelukast,10 mg,Tablet,Allergy and asthma prescription only
+Zyrtec,Cetirizine,10 mg,Tablet,Allergy relief
+Zyrtec,Cetirizine,5 mg/5 ml,Syrup,Pediatric allergy relief
+Telfast,Fexofenadine,120 mg,Tablet,Allergy relief
+Telfast,Fexofenadine,180 mg,Tablet,Allergy relief
+Claritin,Loratadine,10 mg,Tablet,Allergy relief
+Avil,Pheniramine,25 mg,Tablet,Allergy may cause drowsiness
+Benadryl,Diphenhydramine,12.5 mg/5 ml,Syrup,Allergy may cause drowsiness
+Rhinathiol,Carbocisteine,250 mg/5 ml,Syrup,Mucolytic cough support
 Surbex Z,Multivitamin + Zinc,Tablet,Supplement
 Centrum,Multivitamin,Tablet,Supplement
 Redoxon,Vitamin C,1000 mg,Effervescent,Supplement
-Fefol,Iron + Folic Acid,Capsule,Anemia (supplement)
-Calcium Sandoz,Calcium,500 mg,Effervescent,Supplement
 Neurobion,Vitamin B complex,Tablet,Supplement
-Ecosprin,Aspirin,75 mg,Tablet,Anti-platelet (Rx)
-Glucophage,Metformin,500 mg,Tablet,Diabetes
-Glucophage,Metformin,850 mg,Tablet,Diabetes
-Janumet,Sitagliptin + Metformin,50/500 mg,Tablet,Diabetes (Rx)
-Amaryl,Glimepiride,2 mg,Tablet,Diabetes (Rx)
-Amaryl,Glimepiride,1 mg,Tablet,Diabetes (Rx)
-Insulatard,Insulin NPH,100 IU/ml,Vial,Diabetes (Rx)
-Lantus,Insulin Glargine,100 IU/ml,Pen,Diabetes (Rx)
-Co-Diovan,Valsartan + Hydrochlorothiazide,160/25 mg,Tablet,Hypertension (Rx)
-Norvasc,Amlodipine,5 mg,Tablet,Hypertension (Rx)
-Norvasc,Amlodipine,10 mg,Tablet,Hypertension (Rx)
-Atenolol,Atenolol,50 mg,Tablet,Hypertension (Rx)
-Concor,Bisoprolol,5 mg,Tablet,Hypertension (Rx)
-Concor,Bisoprolol,2.5 mg,Tablet,Hypertension (Rx)
-Lipitor,Atorvastatin,20 mg,Tablet,Cholesterol (Rx)
-Lipitor,Atorvastatin,10 mg,Tablet,Cholesterol (Rx)
-Crestor,Rosuvastatin,10 mg,Tablet,Cholesterol (Rx)
-Lasix,Furosemide,40 mg,Tablet,Diuretic (Rx)
-Xanax,Alprazolam,0.5 mg,Tablet,Anxiety (Rx, controlled)
-Valium,Diazepam,5 mg,Tablet,Anxiety/muscle relaxant (Rx)
-Brintellix,Vortioxetine,10 mg,Tablet,Depression (Rx)
-Serc,Betahistine,16 mg,Tablet,Vertigo (Rx)
-Ponstan Forte,Mefenamic Acid,500 mg,Tablet,Pain (Rx in many cases)
-Voltral,Diclofenac,50 mg,Tablet,Pain/inflammation (Rx/precautions)
-Voltaren,Diclofenac,50 mg,Tablet,Pain/inflammation (Rx/precautions)
-Cataflam,Diclofenac,50 mg,Tablet,Pain/inflammation (Rx/precautions)
-Cataflam,Diclofenac,25 mg,Tablet,Pain/inflammation (Rx/precautions)
-Provas,Diclofenac,75 mg,Injection,Pain/inflammation (Rx)
-Ansaid,Flurbiprofen,100 mg,Tablet,Pain/inflammation (Rx)
-Tramal,Tramadol,50 mg,Capsule,Pain (Rx, controlled in many places)
-Ultram,Tramadol,50 mg,Tablet,Pain (Rx, controlled in many places)
-Neurontin,Gabapentin,300 mg,Capsule,Neuropathic pain (Rx)
-Lyrica,Pregabalin,75 mg,Capsule,Neuropathic pain (Rx)
-Lyrica,Pregabalin,150 mg,Capsule,Neuropathic pain (Rx)
-Clexane,Enoxaparin,40 mg,Injection,Anticoagulant (Rx)
-Heparin,Heparin,5000 IU,Injection,Anticoagulant (Rx)
-Hydrocortisone,Hydrocortisone,100 mg,Injection,Steroid (Rx)
-Solu-Medrol,Methylprednisolone,40 mg,Injection,Steroid (Rx)
-Deltacortril,Prednisolone,5 mg,Tablet,Steroid (Rx)
-Fucidin,Fusidic Acid,2 %,Cream,Antibiotic topical (Rx/OTC varies)
-Betnovate,Betamethasone,0.1 %,Cream,Topical steroid (Rx)
-Canesten,Clotrimazole,1 %,Cream,Antifungal
-Diflucan,Fluconazole,150 mg,Capsule,Antifungal (Rx)
-Nizoral,Ketoconazole,2 %,Shampoo,Antifungal
-Acyclovir,Acyclovir,400 mg,Tablet,Antiviral (Rx)
+Fefol,Iron + Folic Acid,1 cap,Capsule,Supplement anemia support
+Calcium Sandoz,Calcium,500 mg,Effervescent,Supplement
+Glucophage,Metformin,500 mg,Tablet,Diabetes prescription only
+Glucophage,Metformin,850 mg,Tablet,Diabetes prescription only
+Amaryl,Glimepiride,1 mg,Tablet,Diabetes prescription only
+Amaryl,Glimepiride,2 mg,Tablet,Diabetes prescription only
+Janumet,Sitagliptin + Metformin,50/500 mg,Tablet,Diabetes prescription only
+Norvasc,Amlodipine,5 mg,Tablet,Hypertension prescription only
+Norvasc,Amlodipine,10 mg,Tablet,Hypertension prescription only
+Concor,Bisoprolol,2.5 mg,Tablet,Hypertension prescription only
+Concor,Bisoprolol,5 mg,Tablet,Hypertension prescription only
+Atenolol,Atenolol,50 mg,Tablet,Hypertension prescription only
+Lasix,Furosemide,40 mg,Tablet,Diuretic prescription only
+Lipitor,Atorvastatin,10 mg,Tablet,Cholesterol prescription only
+Lipitor,Atorvastatin,20 mg,Tablet,Cholesterol prescription only
+Crestor,Rosuvastatin,10 mg,Tablet,Cholesterol prescription only
+Loprin,Aspirin,75 mg,Tablet,Anti platelet prescription only
+Cardispin,Aspirin,75 mg,Tablet,Anti platelet prescription only
+Plavix,Clopidogrel,75 mg,Tablet,Anti platelet prescription only
+Clopid,Clopidogrel,75 mg,Tablet,Anti platelet prescription only
+Augmentin,Amoxicillin + Clavulanate,625 mg,Tablet,Antibiotic prescription only
+Amoxil,Amoxicillin,500 mg,Capsule,Antibiotic prescription only
+Amoxil,Amoxicillin,250 mg/5 ml,Suspension,Antibiotic prescription only
+Keflex,Cephalexin,500 mg,Capsule,Antibiotic prescription only
+Zithromax,Azithromycin,500 mg,Tablet,Antibiotic prescription only
+Zithromax,Azithromycin,200 mg/5 ml,Suspension,Antibiotic prescription only
+Flagyl,Metronidazole,400 mg,Tablet,Antibiotic or antiprotozoal prescription only
+Septran,Co-trimoxazole (Sulfamethoxazole + Trimethoprim),800/160 mg,Tablet,Antibiotic prescription only
+Ciprobay,Ciprofloxacin,500 mg,Tablet,Antibiotic prescription only
+Doxycycline,Doxycycline,100 mg,Capsule,Antibiotic prescription only
+Diflucan,Fluconazole,150 mg,Capsule,Antifungal prescription only
+Canesten,Clotrimazole,1 %,Cream,Antifungal topical
+Fucidin,Fusidic Acid,2 %,Cream,Antibiotic topical
+Betnovate,Betamethasone,0.1 %,Cream,Topical steroid prescription only
+Deltacortril,Prednisolone,5 mg,Tablet,Steroid prescription only
+Serc,Betahistine,16 mg,Tablet,Vertigo prescription only
+Xanax,Alprazolam,0.5 mg,Tablet,Controlled medicine prescription only
+Valium,Diazepam,5 mg,Tablet,Controlled medicine prescription only
+Neurontin,Gabapentin,300 mg,Capsule,Neuropathic pain prescription only
+Lyrica,Pregabalin,75 mg,Capsule,Neuropathic pain prescription only
+Lyrica,Pregabalin,150 mg,Capsule,Neuropathic pain prescription only
+Clexane,Enoxaparin,40 mg,Injection,Anticoagulant prescription only
+Hydrocortisone,Hydrocortisone,100 mg,Injection,Steroid injection prescription only
+Solu-Medrol,Methylprednisolone,40 mg,Injection,Steroid injection prescription only
 Zovirax,Acyclovir,5 %,Cream,Antiviral topical
-Ponstan DS,Mefenamic Acid,50 mg/5 ml,Suspension,Pain (pediatric)
+Acyclovir,Acyclovir,400 mg,Tablet,Antiviral prescription only
+Nizoral,Ketoconazole,2 %,Shampoo,Antifungal
+Gravinate,Dimenhydrinate,50 mg,Tablet,Nausea and motion sickness
