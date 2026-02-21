@@ -19,22 +19,14 @@ except Exception:
 
 
 # -----------------------------
-# Data + models
+# Config
 # -----------------------------
-def get_groq_key() -> Optional[str]:
-    # HF Spaces uses environment variables for Secrets in many setups.
-    # If you set it in Space -> Settings -> Secrets as GROQ_API_KEY, it will be available as env var.
-    return os.getenv("GROQ_API_KEY")
+DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
 
 
-def get_groq_client() -> Optional["Groq"]:
-    key = get_groq_key()
-    if not key or Groq is None:
-        return None
-    return Groq(api_key=key)
-
-
-# Lazy singletons (simple + works fine on Spaces)
+# -----------------------------
+# Lazy singletons (fast enough for Spaces)
+# -----------------------------
 _OCR_READER = None
 _DB = None
 
@@ -61,6 +53,73 @@ def load_db(csv_path: str = "data/medicines_pk.csv") -> pd.DataFrame:
         df["form_norm"] = df["dosage_form"].str.lower().str.strip()
         _DB = df
     return _DB
+
+
+# -----------------------------
+# Groq
+# -----------------------------
+def get_groq_key() -> Optional[str]:
+    # HF Spaces: Settings -> Secrets -> GROQ_API_KEY
+    return os.getenv("GROQ_API_KEY")
+
+
+def get_groq_client() -> Optional["Groq"]:
+    key = get_groq_key()
+    if not key or Groq is None:
+        return None
+    return Groq(api_key=key)
+
+
+def groq_explain_json(
+    *,
+    brand: str,
+    api: str,
+    strength: str,
+    form: str,
+    ocr_excerpt: str,
+    model: str = DEFAULT_GROQ_MODEL,
+) -> Dict[str, object]:
+    client = get_groq_client()
+    if client is None:
+        raise RuntimeError("Groq not configured. Add GROQ_API_KEY in Space Settings → Secrets.")
+
+    excerpt = (ocr_excerpt or "").strip()[:1200]
+
+    system = (
+        "You are a careful clinical-information assistant. Provide educational info only; not medical advice. "
+        "Do NOT provide dosing instructions. Do NOT diagnose. Do NOT make definitive authenticity claims. "
+        "Be concise, user-friendly, and cautious. Return STRICT JSON only."
+    )
+
+    user = f"""
+brand_name: {brand}
+active_ingredient: {api}
+strength: {strength}
+dosage_form: {form}
+ocr_text_excerpt: {excerpt}
+
+Return STRICT JSON with keys:
+plain_summary: string
+red_flags: array of strings
+questions_to_ask_pharmacist: array of strings
+safe_next_steps: array of strings
+
+Rules:
+- No dosage instructions.
+- No "this is fake/real" claims; only "possible concerns".
+"""
+
+    resp = client.chat.completions.create(
+        model=model,
+        temperature=0.2,
+        max_tokens=450,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        response_format={"type": "json_object"},
+    )
+    return json.loads(resp.choices[0].message.content)
 
 
 # -----------------------------
@@ -189,58 +248,7 @@ def build_warnings(expiry_guess: str, strength_guess: str) -> List[Dict[str, str
 
 
 # -----------------------------
-# Groq AI (JSON output)
-# -----------------------------
-def groq_explain_json(
-    *,
-    brand: str,
-    api: str,
-    strength: str,
-    form: str,
-    ocr_excerpt: str,
-    model: str = "llama-3.1-8b-instant",
-) -> Dict[str, object]:
-    client = get_groq_client()
-    if client is None:
-        raise RuntimeError("Groq not configured. Set GROQ_API_KEY in Space Secrets.")
-
-    excerpt = (ocr_excerpt or "").strip()[:1200]
-
-    system = (
-        "You are a careful clinical-information assistant. Educational info only; not medical advice. "
-        "No dosing instructions. No diagnosis. No definitive authenticity claims. "
-        "Return STRICT JSON only."
-    )
-
-    user = f"""
-brand_name: {brand}
-active_ingredient: {api}
-strength: {strength}
-dosage_form: {form}
-ocr_text_excerpt: {excerpt}
-
-Return JSON with keys:
-plain_summary: string
-red_flags: array of strings
-questions_to_ask_pharmacist: array of strings
-safe_next_steps: array of strings
-"""
-
-    resp = client.chat.completions.create(
-        model=model,
-        temperature=0.2,
-        max_tokens=450,
-        messages=[
-            {"role": "system", "content": system},
-            {"role": "user", "content": user},
-        ],
-        response_format={"type": "json_object"},
-    )
-    return json.loads(resp.choices[0].message.content)
-
-
-# -----------------------------
-# Main pipeline function (Gradio)
+# Main Gradio handler
 # -----------------------------
 def analyze_medicine(
     image,
@@ -251,56 +259,68 @@ def analyze_medicine(
     show_ocr: bool,
 ):
     """
-    Returns:
-    - identified_markdown
-    - extracted_json
-    - substitutes_df
-    - warnings_json
-    - ocr_text (markdown)
-    - ai_json
+    Outputs:
+    1) Identified markdown
+    2) Extracted parsed JSON
+    3) Substitutes dataframe
+    4) Warnings JSON
+    5) OCR text markdown
+    6) AI JSON
     """
     db = load_db()
 
     ocr_items: List[Tuple[str, float]] = []
-    parsed: Dict[str, str] = {"strength_guess": "", "expiry_guess": "", "batch_guess": "", "ocr_joined": ""}
-
+    parsed: Dict[str, object] = {"strength_guess": "", "expiry_guess": "", "batch_guess": "", "ocr_joined": ""}
     query_text = ""
 
     if input_mode == "Upload Image (OCR)":
         if image is None:
-            return (
-                "Upload an image first.",
-                {},
-                pd.DataFrame(),
-                [],
-                "",
-                {},
-            )
-        pil_img = Image.fromarray(image) if not isinstance(image, Image.Image) else image
+            return "Upload an image first.", {}, pd.DataFrame(), [], "", {}
+        # image may be numpy array
+        if isinstance(image, np.ndarray):
+            pil_img = Image.fromarray(image.astype("uint8"))
+        elif isinstance(image, Image.Image):
+            pil_img = image
+        else:
+            # last resort
+            pil_img = Image.open(image)
+
         ocr_items = run_ocr(pil_img)
-        parsed = parse_fields(ocr_items)
-        parsed["overall_conf"] = estimate_overall_confidence(ocr_items)
-        query_text = parsed.get("ocr_joined", "")
+        parsed.update(parse_fields(ocr_items))
+        parsed["overall_ocr_confidence"] = estimate_overall_confidence(ocr_items)
+        query_text = str(parsed.get("ocr_joined", ""))
     else:
         query_text = (typed_name or "").strip()
         parsed["ocr_joined"] = query_text
-        parsed["overall_conf"] = 0.0
+        parsed["overall_ocr_confidence"] = 0.0
 
     row, score = find_best_brand_match(db, query_text) if query_text else (None, 0)
 
+    ocr_md = ""
+    if show_ocr and ocr_items:
+        ocr_md = "\n".join([f"- {t} (conf {c:.2f})" for t, c in ocr_items[:80]])
+        if len(ocr_items) > 80:
+            ocr_md += f"\n\n(Showing first 80 lines out of {len(ocr_items)})"
+
+    warnings = build_warnings(str(parsed.get("expiry_guess", "")), str(parsed.get("strength_guess", "")))
+
     if row is None:
-        identified_md = f"### Result\n**No confident match found.**\n\nMatch score: **{score}/100**\n\nTip: Try a clearer image or type the exact brand name."
-        subs = pd.DataFrame()
-        warnings = build_warnings(parsed.get("expiry_guess", ""), parsed.get("strength_guess", ""))
-        ocr_md = ""
-        if show_ocr and ocr_items:
-            ocr_md = "\n".join([f"- {t} (conf {c:.2f})" for t, c in ocr_items[:80]])
-        return identified_md, parsed, subs, warnings, ocr_md, {}
+        identified_md = (
+            "### Result\n"
+            "**No confident match found.**\n\n"
+            f"- Match score: **{score}/100**\n"
+            f"- OCR confidence (approx): **{parsed.get('overall_ocr_confidence', 0.0):.2f}**\n\n"
+            "Tips:\n"
+            "- Try a clearer photo (straight, good lighting)\n"
+            "- Or type the brand name exactly\n"
+        )
+        return identified_md, parsed, pd.DataFrame(), warnings, ocr_md, {}
 
     brand = str(row.get("brand_name", ""))
     api = str(row.get("active_ingredient", ""))
     strength = str(row.get("strength", ""))
     form = str(row.get("dosage_form", ""))
+    notes = str(row.get("notes", ""))
 
     identified_md = (
         "### Identified medicine\n"
@@ -308,15 +328,12 @@ def analyze_medicine(
         f"- **Active ingredient (API):** {api}\n"
         f"- **Strength:** {strength}\n"
         f"- **Form:** {form}\n"
+        f"- **Notes:** {notes}\n"
         f"- **Match score:** {score}/100\n"
+        f"- **OCR confidence (approx):** {parsed.get('overall_ocr_confidence', 0.0):.2f}\n"
     )
 
     subs = find_substitutes(db, api, strength, top_k=10)
-    warnings = build_warnings(parsed.get("expiry_guess", ""), parsed.get("strength_guess", "") or strength)
-
-    ocr_md = ""
-    if show_ocr and ocr_items:
-        ocr_md = "\n".join([f"- {t} (conf {c:.2f})" for t, c in ocr_items[:80]])
 
     ai_payload: Dict[str, object] = {}
     if use_ai:
@@ -326,8 +343,8 @@ def analyze_medicine(
                 api=api,
                 strength=strength,
                 form=form,
-                ocr_excerpt=parsed.get("ocr_joined", ""),
-                model=model,
+                ocr_excerpt=str(parsed.get("ocr_joined", "")),
+                model=model or DEFAULT_GROQ_MODEL,
             )
         except Exception as e:
             ai_payload = {"error": str(e)}
@@ -348,7 +365,7 @@ suggests substitutes with the same active ingredient, and (optionally) generates
 **Disclaimer:** Informational only. Not medical advice. Always confirm with a qualified doctor/pharmacist.
 """
 
-with gr.Blocks(title="DawaCheck PK", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="DawaCheck PK") as demo:
     gr.Markdown(DESCRIPTION)
 
     with gr.Row():
@@ -359,23 +376,34 @@ with gr.Blocks(title="DawaCheck PK", theme=gr.themes.Soft()) as demo:
                 label="Input mode",
             )
             image = gr.Image(type="numpy", label="Upload medicine image", height=280)
-            typed_name = gr.Textbox(label="Or type brand name", placeholder="e.g., Panadol, Brufen, Augmentin")
+            typed_name = gr.Textbox(
+                label="Type brand name (optional)",
+                placeholder="e.g., Panadol, Brufen, Augmentin",
+            )
 
             use_ai = gr.Checkbox(value=True, label="Use AI explanation (Groq)")
             model = gr.Dropdown(
-                choices=["llama-3.1-8b-instant", "llama-3.1-70b-versatile"],
-                value="llama-3.1-8b-instant",
+                choices=[DEFAULT_GROQ_MODEL, "llama-3.1-70b-versatile"],
+                value=DEFAULT_GROQ_MODEL,
                 label="Groq model",
             )
             show_ocr = gr.Checkbox(value=True, label="Show OCR raw text")
 
             run_btn = gr.Button("Analyze", variant="primary")
 
+            gr.Markdown(
+                """
+**Groq setup**
+- In HuggingFace Space → Settings → Secrets → add `GROQ_API_KEY`
+- If missing, AI output will show an error, but the rest of the app still works.
+"""
+            )
+
         with gr.Column(scale=1):
             identified_md = gr.Markdown(label="Identified")
             extracted_json = gr.JSON(label="Extracted fields (parsed)")
-            warnings_json = gr.JSON(label="Warnings")
             substitutes_df = gr.Dataframe(label="Substitutes (same ingredient)", wrap=True)
+            warnings_json = gr.JSON(label="Warnings")
             ocr_text = gr.Markdown(label="OCR text (first ~80 lines)")
             ai_json = gr.JSON(label="AI output (Groq JSON)")
 
@@ -385,14 +413,7 @@ with gr.Blocks(title="DawaCheck PK", theme=gr.themes.Soft()) as demo:
         outputs=[identified_md, extracted_json, substitutes_df, warnings_json, ocr_text, ai_json],
     )
 
-    gr.Markdown(
-        """
-**Setup notes (HuggingFace Spaces):**
-- Add `data/medicines_pk.csv`
-- Add `requirements.txt`
-- Add a Space Secret: `GROQ_API_KEY`
-        """
-    )
 
 if __name__ == "__main__":
-    demo.launch()
+    # Gradio 6+: pass theme to launch(), not Blocks()
+    demo.launch(theme=gr.themes.Soft(), ssr_mode=False)
