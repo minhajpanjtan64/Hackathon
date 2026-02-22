@@ -24,11 +24,6 @@ except Exception:
 DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
 DATASET_PATH = "data/medicines_pk.csv"
 
-THEMES = {
-    "Light": gr.themes.Soft(),
-    "Dark": gr.themes.Base(),
-}
-
 LANGUAGES = ["English", "Roman Urdu", "اردو"]
 
 
@@ -62,7 +57,6 @@ def load_db(csv_path: str = DATASET_PATH) -> pd.DataFrame:
     ]
 
     if not os.path.exists(csv_path):
-        # Return empty but structured DF so app doesn't crash
         df = pd.DataFrame(columns=expected_cols)
         df["brand_norm"] = []
         df["api_norm"] = []
@@ -102,10 +96,6 @@ def groq_extract_facts(
     preferred_language: str,
     model: str = DEFAULT_GROQ_MODEL,
 ) -> Dict[str, object]:
-    """
-    Returns structured facts (JSON) internally.
-    We will NOT display this JSON to the user directly.
-    """
     client = get_groq_client()
     if client is None:
         raise RuntimeError("Groq not configured. Add GROQ_API_KEY in Space Settings → Secrets.")
@@ -115,8 +105,7 @@ def groq_extract_facts(
     system = (
         "You are a careful medical-information assistant for patients. Educational info only; not medical advice. "
         "Do NOT provide dosing instructions or schedules. Do NOT diagnose. "
-        "When uncertain, say unknown. Use only information supported by the input text when possible."
-        "Return STRICT JSON only."
+        "When uncertain, say unknown. Return STRICT JSON only."
     )
 
     user = f"""
@@ -127,21 +116,20 @@ Text:
 
 Return STRICT JSON with keys:
 - medicine_name: string (brand or generic if found, else "unknown")
-- active_ingredients: array of strings (e.g., ["Paracetamol"] or ["Amoxicillin", "Clavulanate"])
+- active_ingredients: array of strings
 - strength: string (e.g., "500 mg" or "120 mg/5 ml" or "unknown")
-- dosage_form: string (e.g., "tablet", "capsule", "syrup", "cream", "inhaler", else "unknown")
-- drug_class: string (e.g., "NSAID", "antibiotic", "antihistamine", else "unknown")
-- common_uses: array of strings (2 to 4 short bullets)
-- key_warnings: array of strings (3 to 6 short bullets, patient-safe)
+- dosage_form: string (tablet, capsule, syrup, cream, inhaler, injection, else "unknown")
+- drug_class: string (e.g., NSAID, antibiotic, antihistamine, else "unknown")
+- common_uses: array of strings (2 to 4 bullets)
+- key_warnings: array of strings (3 to 6 bullets, patient-safe)
 - rx_otc_guess: string ("OTC", "Rx", or "unknown")
-- ingredients_other_if_visible: array of strings (inactive ingredients ONLY if explicitly visible in text; else empty array)
-- confidence_reason: string (one sentence why confident or not)
+- ingredients_other_if_visible: array of strings (inactive ingredients ONLY if explicitly visible; else empty)
+- confidence_reason: string
 
 Rules:
 - No dosing instructions.
 - If antibiotic/controlled medicine suspected, warn "use only with prescription".
-- Keep concise.
-Preferred output language for the values: {preferred_language}
+Preferred language for JSON string values: {preferred_language}
 """
 
     resp = client.chat.completions.create(
@@ -157,6 +145,27 @@ Preferred output language for the values: {preferred_language}
     return json.loads(resp.choices[0].message.content)
 
 
+def split_sections(text: str) -> Dict[str, str]:
+    keys = [
+        "SUMMARY",
+        "INGREDIENTS",
+        "SAFETY",
+        "USES",
+        "HOW_TO_TAKE_MINIMUM",
+        "ALTERNATIVES_GUIDANCE",
+    ]
+    sections = {k: "" for k in keys}
+    current = None
+    for line in (text or "").splitlines():
+        s = line.strip()
+        if s in [f"[{k}]" for k in keys]:
+            current = s.strip("[]")
+            continue
+        if current:
+            sections[current] += line + "\n"
+    return {k: v.strip() for k, v in sections.items()}
+
+
 def groq_generate_patient_view(
     *,
     facts: Dict[str, object],
@@ -166,10 +175,6 @@ def groq_generate_patient_view(
     language: str,
     model: str = DEFAULT_GROQ_MODEL,
 ) -> Dict[str, str]:
-    """
-    Generates nicely formatted markdown sections (not JSON shown to user).
-    Returns dict with markdown strings for each tab.
-    """
     client = get_groq_client()
     if client is None:
         raise RuntimeError("Groq not configured. Add GROQ_API_KEY in Space Settings → Secrets.")
@@ -180,10 +185,9 @@ def groq_generate_patient_view(
     )
 
     user = f"""
-Create patient-friendly output in {language} using the extracted facts below.
-Keep it short and clear. Do NOT include dosing instructions.
+Create patient-friendly output in {language}. Keep it short and clear. Do NOT include dosing instructions.
 
-Facts (may include unknowns):
+Facts:
 {json.dumps(facts, ensure_ascii=False)}
 
 Packaging checks:
@@ -191,7 +195,7 @@ Packaging checks:
 - batch_status: {batch_status}
 - strength_status: {strength_status}
 
-Return plain text with these sections separated by headings exactly:
+Return plain text with these headings exactly:
 [SUMMARY]
 [INGREDIENTS]
 [SAFETY]
@@ -214,32 +218,12 @@ Rules:
             {"role": "user", "content": user},
         ],
     )
-    text = resp.choices[0].message.content or ""
-    return split_sections(text)
 
-
-def split_sections(text: str) -> Dict[str, str]:
-    sections = {
-        "SUMMARY": "",
-        "INGREDIENTS": "",
-        "SAFETY": "",
-        "USES": "",
-        "HOW_TO_TAKE_MINIMUM": "",
-        "ALTERNATIVES_GUIDANCE": "",
-    }
-    current = None
-    for line in (text or "").splitlines():
-        line_stripped = line.strip()
-        if line_stripped in [f"[{k}]" for k in sections.keys()]:
-            current = line_stripped.strip("[]")
-            continue
-        if current:
-            sections[current] += line + "\n"
-    return {k: v.strip() for k, v in sections.items()}
+    return split_sections(resp.choices[0].message.content or "")
 
 
 # -----------------------------
-# OCR + parsing helpers
+# OCR + parsing
 # -----------------------------
 STRENGTH_RE = re.compile(r"(?P<val>\d+(\.\d+)?)\s*(?P<unit>mg|mcg|g|ml)\b", flags=re.IGNORECASE)
 BATCH_RE = re.compile(r"\b(batch|lot|b\.?\s*no|bno)\b[:\-\s]*([a-z0-9\-\/]+)", flags=re.IGNORECASE)
@@ -250,7 +234,6 @@ EXP_RE = re.compile(
 
 
 def preprocess_image(pil: Image.Image) -> Image.Image:
-    # Light preprocessing for better OCR, fast on CPU
     img = pil.convert("RGB")
     img = ImageEnhance.Contrast(img).enhance(1.35)
     img = ImageEnhance.Sharpness(img).enhance(1.2)
@@ -283,6 +266,7 @@ def overall_confidence(ocr_items: List[Tuple[str, float]]) -> float:
 
 def parse_pack_fields(text: str) -> Dict[str, str]:
     text = text or ""
+
     strength = ""
     m = STRENGTH_RE.search(text)
     if m:
@@ -298,11 +282,7 @@ def parse_pack_fields(text: str) -> Dict[str, str]:
     if me:
         expiry_raw = me.group(2).strip()
 
-    return {
-        "strength_guess": strength,
-        "batch_guess": batch,
-        "expiry_guess": expiry_raw,
-    }
+    return {"strength_guess": strength, "batch_guess": batch, "expiry_guess": expiry_raw}
 
 
 def try_parse_date_loose(s: str) -> Optional[date]:
@@ -326,7 +306,6 @@ def try_parse_date_loose(s: str) -> Optional[date]:
 
 
 def packaging_status(expiry_guess: str, batch_guess: str, strength_guess: str) -> Tuple[str, str, str]:
-    # expiry
     if not expiry_guess:
         expiry_status = "Not detected"
     else:
@@ -344,7 +323,7 @@ def packaging_status(expiry_guess: str, batch_guess: str, strength_guess: str) -
 
 
 # -----------------------------
-# Dataset matching (brand and substitutes)
+# Dataset helpers
 # -----------------------------
 def normalize_strength(s: str) -> str:
     return (s or "").lower().replace(" ", "").strip()
@@ -398,36 +377,15 @@ def analyze(
 ):
     db = load_db()
 
-    # Build "evidence text" from image OCR or typed input
     ocr_items: List[Tuple[str, float]] = []
     if input_mode == "Upload Image (OCR)":
         if image is None:
-            return (
-                "Upload an image first.",
-                "",
-                "",
-                "",
-                "",
-                "",
-                "",
-            )
+            return ("Upload an image first.", "", "", "", "", "", "")
         pil_img = Image.fromarray(image.astype("uint8")) if isinstance(image, np.ndarray) else image
         if not isinstance(pil_img, Image.Image):
             pil_img = Image.open(pil_img)
 
-        try:
-            ocr_items = run_ocr(pil_img)
-        except Exception as e:
-            return (
-                f"### OCR error\n{e}",
-                "",
-                "",
-                "",
-                "",
-                "",
-                "",
-            )
-
+        ocr_items = run_ocr(pil_img)
         evidence = ocr_join(ocr_items)
         ocr_conf = overall_confidence(ocr_items)
     else:
@@ -437,7 +395,6 @@ def analyze(
     if not evidence.strip():
         return ("Please provide an image or type a medicine name.", "", "", "", "", "", "")
 
-    # Parse pack fields deterministically (from evidence text)
     pack = parse_pack_fields(evidence)
     expiry_status, batch_status, strength_status = packaging_status(
         pack.get("expiry_guess", ""),
@@ -445,10 +402,8 @@ def analyze(
         pack.get("strength_guess", ""),
     )
 
-    # Dataset best match (optional help)
     ds_row, ds_score = dataset_best_match(db, evidence)
 
-    # LLM extract facts
     facts = {}
     patient_sections = {}
     llm_error = ""
@@ -465,10 +420,7 @@ def analyze(
     except Exception as e:
         llm_error = str(e)
 
-    # Confidence label for user
-    field_hits = sum(
-        1 for k in ["strength_guess", "expiry_guess", "batch_guess"] if (pack.get(k) or "").strip()
-    )
+    field_hits = sum(1 for k in ["strength_guess", "expiry_guess", "batch_guess"] if (pack.get(k) or "").strip())
     if input_mode == "Type Medicine Name":
         confidence_label = "Medium (typed input)"
     else:
@@ -479,8 +431,6 @@ def analyze(
         else:
             confidence_label = "Low (retake photo recommended)"
 
-    # Prefer dataset row for certain fields if LLM unknown (small guard)
-    # We keep it light; LLM remains primary.
     ds_info_md = ""
     if ds_row is not None:
         ds_info_md = (
@@ -489,7 +439,6 @@ def analyze(
             f"(match score {ds_score}/100)\n"
         )
 
-    # Alternatives: dataset + LLM guidance
     api_for_ds = ""
     strength_for_ds = ""
     form_for_ds = ""
@@ -500,63 +449,158 @@ def analyze(
         strength_for_ds = str(facts.get("strength") or "").strip()
         form_for_ds = str(facts.get("dosage_form") or "").strip()
 
-    ds_subs = dataset_substitutes(db, api_for_ds.lower(), strength_for_ds, form_for_ds, top_k=8)
+    ds_subs = dataset_substitutes(db, api_for_ds, strength_for_ds, form_for_ds, top_k=8)
     ds_subs_md = df_to_markdown_table(ds_subs)
 
-    # Build markdown outputs
-    summary_md = f"""
-## DawaCheck PK
-**Confidence:** {confidence_label}
-
-**Packaging checks**
-- Expiry: {expiry_status}
-- Batch: {batch_status}
-- Strength: {strength_status}
-
-{ds_info_md if ds_info_md else ""}
-""".strip()
+    summary_md = (
+        "## DawaCheck PK\n"
+        f"**Confidence:** {confidence_label}\n\n"
+        "**Packaging checks**\n"
+        f"- Expiry: {expiry_status}\n"
+        f"- Batch: {batch_status}\n"
+        f"- Strength: {strength_status}\n\n"
+        f"{ds_info_md}"
+    ).strip()
 
     if llm_error:
-        # LLM is optional; still show packaging and OCR advanced info
         ingredients_md = f"### AI not available\n{llm_error}"
         safety_md = ""
         uses_md = ""
         how_md = ""
         alternatives_md = f"### Dataset alternatives\n{ds_subs_md}"
     else:
-        ingredients_md = f"""
-### Ingredients / Chemicals
-{patient_sections.get("INGREDIENTS","")}
-""".strip()
-
-        safety_md = f"""
-### Safety
-{patient_sections.get("SAFETY","")}
-""".strip()
-
-        uses_md = f"""
-### Common uses
-{patient_sections.get("USES","")}
-""".strip()
-
-        how_md = f"""
-### How to take (minimum guidance)
-{patient_sections.get("HOW_TO_TAKE_MINIMUM","")}
-""".strip()
-
-        alternatives_md = f"""
-### Alternatives (Guidance)
-{patient_sections.get("ALTERNATIVES_GUIDANCE","")}
-
-### Alternatives (Dataset examples)
-{ds_subs_md}
-""".strip()
+        ingredients_md = "### Ingredients / Chemicals\n" + (patient_sections.get("INGREDIENTS", "") or "")
+        safety_md = "### Safety\n" + (patient_sections.get("SAFETY", "") or "")
+        uses_md = "### Common uses\n" + (patient_sections.get("USES", "") or "")
+        how_md = "### How to take (minimum guidance)\n" + (patient_sections.get("HOW_TO_TAKE_MINIMUM", "") or "")
+        alternatives_md = (
+            "### Alternatives (Guidance)\n"
+            + (patient_sections.get("ALTERNATIVES_GUIDANCE", "") or "")
+            + "\n\n### Alternatives (Dataset examples)\n"
+            + ds_subs_md
+        )
 
     advanced_md = ""
     if show_advanced:
-        advanced_md = f"""
-### Advanced (OCR / Input Evidence)
-**OCR confidence (avg):** {ocr_conf:.2f}
+        snippet = evidence[:3500]
+        advanced_md = (
+            "### Advanced (OCR / Input Evidence)\n"
+            f"**OCR confidence (avg):** {ocr_conf:.2f}\n\n"
+            "```text\n"
+            f"{snippet}\n"
+            "```\n"
+        )
 
-```text
-{evidence[:3500]}
+    return summary_md, ingredients_md, safety_md, uses_md, how_md, alternatives_md, advanced_md
+
+
+# -----------------------------
+# UI
+# -----------------------------
+APP_TITLE = "DawaCheck PK"
+TAGLINE = "Scan a medicine pack or type a name — get ingredients, safety checks, and patient-friendly guidance."
+DISCLAIMER_EN = (
+    "Disclaimer: Educational information only. Not medical advice. Always verify with a pharmacist/doctor. "
+    "Do not use expired medicines."
+)
+
+EXAMPLES = ["Panadol", "Brufen", "Augmentin", "Zyrtec", "Risek", "Flagyl"]
+
+css = """
+.dc-header { padding: 12px 14px; border-radius: 12px; }
+.dc-card { padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(125,125,125,0.25); }
+.dc-small { font-size: 0.92rem; opacity: 0.9; }
+"""
+
+with gr.Blocks(title=APP_TITLE, theme=gr.themes.Soft(), css=css) as demo:
+    gr.Markdown(
+        f"""
+<div class="dc-header dc-card">
+  <h1 style="margin-bottom:6px;">{APP_TITLE}</h1>
+  <div class="dc-small">{TAGLINE}</div>
+  <div class="dc-small" style="margin-top:8px;">{DISCLAIMER_EN}</div>
+</div>
+        """
+    )
+
+    with gr.Row():
+        with gr.Column(scale=1):
+            gr.Markdown("### Step 1: Provide medicine info")
+
+            input_mode = gr.Radio(
+                choices=["Upload Image (OCR)", "Type Medicine Name"],
+                value="Upload Image (OCR)",
+                label="Input mode",
+            )
+
+            image = gr.Image(type="numpy", label="Upload medicine image (box/strip)", height=260)
+
+            typed_name = gr.Textbox(
+                label="Type medicine name (brand or generic)",
+                placeholder="e.g., Panadol, Brufen, Augmentin",
+            )
+
+            with gr.Row():
+                for ex in EXAMPLES:
+                    b = gr.Button(ex)
+                    b.click(lambda x=ex: x, outputs=typed_name)
+
+            gr.Markdown("### Preferences")
+            language = gr.Radio(choices=LANGUAGES, value="English", label="Output language")
+            model = gr.Dropdown(
+                choices=[DEFAULT_GROQ_MODEL, "llama-3.1-70b-versatile"],
+                value=DEFAULT_GROQ_MODEL,
+                label="AI model",
+            )
+            show_advanced = gr.Checkbox(value=False, label="Show Advanced (OCR text)")
+
+            run_btn = gr.Button("Analyze", variant="primary")
+
+            gr.Markdown(
+                """
+<details class="dc-card"><summary><b>Tips for a better scan</b></summary>
+<ul>
+  <li>Take a close photo in good light</li>
+  <li>Avoid glare (tilt slightly)</li>
+  <li>Keep text straight and readable</li>
+  <li>If OCR fails, switch to “Type Medicine Name”</li>
+</ul>
+</details>
+                """
+            )
+
+        with gr.Column(scale=1):
+            gr.Markdown("### Step 2: Results")
+
+            with gr.Tabs():
+                with gr.Tab("Summary"):
+                    out_summary = gr.Markdown()
+                with gr.Tab("Ingredients"):
+                    out_ingredients = gr.Markdown()
+                with gr.Tab("Safety"):
+                    out_safety = gr.Markdown()
+                with gr.Tab("Uses"):
+                    out_uses = gr.Markdown()
+                with gr.Tab("How to take"):
+                    out_how = gr.Markdown()
+                with gr.Tab("Alternatives"):
+                    out_alts = gr.Markdown()
+                with gr.Tab("Advanced"):
+                    out_adv = gr.Markdown()
+
+    run_btn.click(
+        fn=analyze,
+        inputs=[image, typed_name, input_mode, language, model, show_advanced],
+        outputs=[out_summary, out_ingredients, out_safety, out_uses, out_how, out_alts, out_adv],
+    )
+
+    gr.Markdown(
+        """
+<div class="dc-small" style="margin-top:10px;">
+<b>Note:</b> Brand availability varies by pharmacy. Confirm the same active ingredient, strength, and dosage form with a pharmacist.
+</div>
+        """
+    )
+
+if __name__ == "__main__":
+    demo.launch(ssr_mode=False)
