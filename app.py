@@ -192,7 +192,7 @@ Rules:
         model=model,
         temperature=0.25,
         max_tokens=650,
-        messages=[
+       messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
@@ -446,7 +446,7 @@ def analyze(
 
     one_line = (sections.get("short_summary_line") or "").strip()
     if not one_line and ds_row is not None:
-        one_line = f"{ds_row.get('brand_name','')} — {ds_row.get('active_ingredient','')} — {ds_row.get('strength','')}"
+        one_line = f"{ds_row.get('active_ingredient','')} — {ds_row.get('strength','')} — {ds_row.get('dosage_form','')}"
     if not one_line:
         one_line = "Summary will appear here."
 
@@ -504,8 +504,6 @@ DISCLAIMER_EN = (
     "Do not use expired medicines."
 )
 
-EXAMPLES = ["Panadol", "Brufen", "Augmentin", "Zyrtec", "Risek", "Flagyl"]
-
 css = """
 .dc-header { padding: 12px 14px; border-radius: 12px; }
 .dc-card { padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(125,125,125,0.25); }
@@ -544,10 +542,7 @@ with gr.Blocks(title=APP_TITLE, theme=gr.themes.Soft(), css=css) as demo:
                 placeholder="e.g., Panadol, Brufen, Augmentin",
             )
 
-            with gr.Row():
-                for ex in EXAMPLES:
-                    b = gr.Button(ex)
-                    b.click(lambda x=ex: x, outputs=typed_name)
+            # IMPORTANT: Example buttons removed as requested (no names displayed below)
 
             gr.Markdown("### Preferences")
             language = gr.Radio(choices=LANGUAGES, value="English", label="Output language")
