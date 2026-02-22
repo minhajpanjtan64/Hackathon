@@ -23,7 +23,6 @@ except Exception:
 # -----------------------------
 DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant"
 DATASET_PATH = "data/medicines_pk.csv"
-
 LANGUAGES = ["English", "Roman Urdu", "اردو"]
 
 
@@ -104,7 +103,7 @@ def groq_extract_facts(
 
     system = (
         "You are a careful medical-information assistant for patients. Educational info only; not medical advice. "
-        "Do NOT provide dosing instructions or schedules. Do NOT diagnose. "
+        "Do NOT provide dosing instructions. Do NOT diagnose. "
         "When uncertain, say unknown. Return STRICT JSON only."
     )
 
@@ -115,15 +114,15 @@ Text:
 {input_text}
 
 Return STRICT JSON with keys:
-- medicine_name: string (brand or generic if found, else "unknown")
+- medicine_name: string
 - active_ingredients: array of strings
-- strength: string (e.g., "500 mg" or "120 mg/5 ml" or "unknown")
-- dosage_form: string (tablet, capsule, syrup, cream, inhaler, injection, else "unknown")
-- drug_class: string (e.g., NSAID, antibiotic, antihistamine, else "unknown")
-- common_uses: array of strings (2 to 4 bullets)
-- key_warnings: array of strings (3 to 6 bullets, patient-safe)
-- rx_otc_guess: string ("OTC", "Rx", or "unknown")
-- ingredients_other_if_visible: array of strings (inactive ingredients ONLY if explicitly visible; else empty)
+- strength: string
+- dosage_form: string
+- drug_class: string
+- common_uses: array of strings (2 to 4)
+- key_warnings: array of strings (3 to 6)
+- rx_otc_guess: string ("OTC", "Rx", "unknown")
+- ingredients_other_if_visible: array of strings
 - confidence_reason: string
 
 Rules:
@@ -145,28 +144,7 @@ Preferred language for JSON string values: {preferred_language}
     return json.loads(resp.choices[0].message.content)
 
 
-def split_sections(text: str) -> Dict[str, str]:
-    keys = [
-        "SUMMARY",
-        "INGREDIENTS",
-        "SAFETY",
-        "USES",
-        "HOW_TO_TAKE_MINIMUM",
-        "ALTERNATIVES_GUIDANCE",
-    ]
-    sections = {k: "" for k in keys}
-    current = None
-    for line in (text or "").splitlines():
-        s = line.strip()
-        if s in [f"[{k}]" for k in keys]:
-            current = s.strip("[]")
-            continue
-        if current:
-            sections[current] += line + "\n"
-    return {k: v.strip() for k, v in sections.items()}
-
-
-def groq_generate_patient_view(
+def groq_patient_sections(
     *,
     facts: Dict[str, object],
     expiry_status: str,
@@ -175,17 +153,21 @@ def groq_generate_patient_view(
     language: str,
     model: str = DEFAULT_GROQ_MODEL,
 ) -> Dict[str, str]:
+    """
+    Returns STRICT JSON with markdown strings for each tab so UI never goes blank.
+    """
     client = get_groq_client()
     if client is None:
         raise RuntimeError("Groq not configured. Add GROQ_API_KEY in Space Settings → Secrets.")
 
     system = (
         "You are a patient-friendly assistant. Educational info only; not medical advice. "
-        "Do NOT provide dosing instructions. Do NOT diagnose."
+        "Do NOT provide dosing instructions. Do NOT diagnose. "
+        "Return STRICT JSON only."
     )
 
     user = f"""
-Create patient-friendly output in {language}. Keep it short and clear. Do NOT include dosing instructions.
+Create patient-friendly content in {language}. Keep it concise. Do NOT include dosing instructions.
 
 Facts:
 {json.dumps(facts, ensure_ascii=False)}
@@ -195,31 +177,31 @@ Packaging checks:
 - batch_status: {batch_status}
 - strength_status: {strength_status}
 
-Return plain text with these headings exactly:
-[SUMMARY]
-[INGREDIENTS]
-[SAFETY]
-[USES]
-[HOW_TO_TAKE_MINIMUM]
-[ALTERNATIVES_GUIDANCE]
+Return STRICT JSON with keys:
+- ingredients_md: markdown string
+- safety_md: markdown string
+- uses_md: markdown string
+- how_md: markdown string (minimum safe guidance only)
+- alternatives_md: markdown string (generic guidance only; no brand claims)
+- short_summary_line: string (one line)
 
 Rules:
-- HOW_TO_TAKE_MINIMUM: only minimum safe guidance (follow label/doctor; do not exceed; stop if allergy; antibiotics need prescription).
 - If unknown values, say "Not confirmed from image/text".
-- Alternatives guidance must mention: same active ingredient + same strength + same form; confirm with pharmacist.
+- Alternatives_md must mention: same active ingredient + same strength + same form; confirm with pharmacist.
+- For antibiotics / controlled medicines: include "use only if prescribed".
 """
 
     resp = client.chat.completions.create(
         model=model,
         temperature=0.25,
-        max_tokens=700,
+        max_tokens=650,
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
+        response_format={"type": "json_object"},
     )
-
-    return split_sections(resp.choices[0].message.content or "")
+    return json.loads(resp.choices[0].message.content)
 
 
 # -----------------------------
@@ -385,7 +367,11 @@ def analyze(
         if not isinstance(pil_img, Image.Image):
             pil_img = Image.open(pil_img)
 
-        ocr_items = run_ocr(pil_img)
+        try:
+            ocr_items = run_ocr(pil_img)
+        except Exception as e:
+            return (f"### OCR error\n{e}", "", "", "", "", "", "")
+
         evidence = ocr_join(ocr_items)
         ocr_conf = overall_confidence(ocr_items)
     else:
@@ -404,22 +390,7 @@ def analyze(
 
     ds_row, ds_score = dataset_best_match(db, evidence)
 
-    facts = {}
-    patient_sections = {}
-    llm_error = ""
-    try:
-        facts = groq_extract_facts(input_text=evidence, preferred_language=language, model=model)
-        patient_sections = groq_generate_patient_view(
-            facts=facts,
-            expiry_status=expiry_status,
-            batch_status=batch_status,
-            strength_status=strength_status,
-            language=language,
-            model=model,
-        )
-    except Exception as e:
-        llm_error = str(e)
-
+    # Confidence label
     field_hits = sum(1 for k in ["strength_guess", "expiry_guess", "batch_guess"] if (pack.get(k) or "").strip())
     if input_mode == "Type Medicine Name":
         confidence_label = "Medium (typed input)"
@@ -439,6 +410,24 @@ def analyze(
             f"(match score {ds_score}/100)\n"
         )
 
+    llm_error = ""
+    facts: Dict[str, object] = {}
+    sections: Dict[str, str] = {}
+
+    try:
+        facts = groq_extract_facts(input_text=evidence, preferred_language=language, model=model)
+        sections = groq_patient_sections(
+            facts=facts,
+            expiry_status=expiry_status,
+            batch_status=batch_status,
+            strength_status=strength_status,
+            language=language,
+            model=model,
+        )
+    except Exception as e:
+        llm_error = str(e)
+
+    # Dataset substitutes using extracted facts
     api_for_ds = ""
     strength_for_ds = ""
     form_for_ds = ""
@@ -452,9 +441,17 @@ def analyze(
     ds_subs = dataset_substitutes(db, api_for_ds, strength_for_ds, form_for_ds, top_k=8)
     ds_subs_md = df_to_markdown_table(ds_subs)
 
+    # Summary
+    one_line = sections.get("short_summary_line", "").strip()
+    if not one_line and ds_row is not None:
+        one_line = f"{ds_row.get('brand_name','')} — {ds_row.get('active_ingredient','')} — {ds_row.get('strength','')}"
+    if not one_line:
+        one_line = "Medicine summary will appear here."
+
     summary_md = (
         "## DawaCheck PK\n"
         f"**Confidence:** {confidence_label}\n\n"
+        f"**Quick summary:** {one_line}\n\n"
         "**Packaging checks**\n"
         f"- Expiry: {expiry_status}\n"
         f"- Batch: {batch_status}\n"
@@ -463,31 +460,39 @@ def analyze(
     ).strip()
 
     if llm_error:
-        ingredients_md = f"### AI not available\n{llm_error}"
+        ingredients_md = f"### AI not available\n{llm_error}\n\n_(Ingredients/uses/safety need Groq to be enabled.)_"
         safety_md = ""
         uses_md = ""
         how_md = ""
-        alternatives_md = f"### Dataset alternatives\n{ds_subs_md}"
+        alternatives_md = f"### Alternatives (Dataset examples)\n{ds_subs_md}"
     else:
-        ingredients_md = "### Ingredients / Chemicals\n" + (patient_sections.get("INGREDIENTS", "") or "")
-        safety_md = "### Safety\n" + (patient_sections.get("SAFETY", "") or "")
-        uses_md = "### Common uses\n" + (patient_sections.get("USES", "") or "")
-        how_md = "### How to take (minimum guidance)\n" + (patient_sections.get("HOW_TO_TAKE_MINIMUM", "") or "")
+        ingredients_md = sections.get("ingredients_md", "").strip()
+        safety_md = sections.get("safety_md", "").strip()
+        uses_md = sections.get("uses_md", "").strip()
+        how_md = sections.get("how_md", "").strip()
+
         alternatives_md = (
-            "### Alternatives (Guidance)\n"
-            + (patient_sections.get("ALTERNATIVES_GUIDANCE", "") or "")
+            (sections.get("alternatives_md", "").strip() or "")
             + "\n\n### Alternatives (Dataset examples)\n"
             + ds_subs_md
-        )
+        ).strip()
+
+        if not ingredients_md:
+            ingredients_md = "No ingredient information returned. Try a clearer photo or typed mode."
+        if not safety_md:
+            safety_md = "No safety information returned."
+        if not uses_md:
+            uses_md = "No uses returned."
+        if not how_md:
+            how_md = "Follow the label or your pharmacist/doctor. Do not exceed the stated amount."
 
     advanced_md = ""
     if show_advanced:
-        snippet = evidence[:3500]
         advanced_md = (
             "### Advanced (OCR / Input Evidence)\n"
             f"**OCR confidence (avg):** {ocr_conf:.2f}\n\n"
             "```text\n"
-            f"{snippet}\n"
+            f"{evidence[:3500]}\n"
             "```\n"
         )
 
@@ -555,19 +560,6 @@ with gr.Blocks(title=APP_TITLE, theme=gr.themes.Soft(), css=css) as demo:
             show_advanced = gr.Checkbox(value=False, label="Show Advanced (OCR text)")
 
             run_btn = gr.Button("Analyze", variant="primary")
-
-            gr.Markdown(
-                """
-<details class="dc-card"><summary><b>Tips for a better scan</b></summary>
-<ul>
-  <li>Take a close photo in good light</li>
-  <li>Avoid glare (tilt slightly)</li>
-  <li>Keep text straight and readable</li>
-  <li>If OCR fails, switch to “Type Medicine Name”</li>
-</ul>
-</details>
-                """
-            )
 
         with gr.Column(scale=1):
             gr.Markdown("### Step 2: Results")
