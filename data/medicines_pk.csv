@@ -1,0 +1,81 @@
+brand_name,active_ingredient,strength,dosage_form,drug_class,rx_otc,notes
+Panadol,Paracetamol,500 mg,Tablet,Analgesic and Antipyretic,OTC,Pain and fever
+Panadol Extra,Paracetamol + Caffeine,500 mg + 65 mg,Tablet,Analgesic and Antipyretic,OTC,Headache and pain relief
+Calpol,Paracetamol,120 mg/5 ml,Syrup,Analgesic and Antipyretic,OTC,Pediatric pain and fever
+Calpol,Paracetamol,250 mg/5 ml,Syrup,Analgesic and Antipyretic,OTC,Pediatric pain and fever
+Febrol,Paracetamol,500 mg,Tablet,Analgesic and Antipyretic,OTC,Pain and fever
+Adol,Paracetamol,500 mg,Tablet,Analgesic and Antipyretic,OTC,Pain and fever
+Brufen,Ibuprofen,200 mg,Tablet,NSAID,OTC,Pain and inflammation
+Brufen,Ibuprofen,400 mg,Tablet,NSAID,Rx,Pain and inflammation
+Nurofen,Ibuprofen,200 mg,Tablet,NSAID,OTC,Pain and inflammation
+Ponstan,Mefenamic Acid,250 mg,Capsule,NSAID,Rx,Pain relief use with caution
+Ponstan Forte,Mefenamic Acid,500 mg,Tablet,NSAID,Rx,Pain relief use with caution
+Cataflam,Diclofenac,50 mg,Tablet,NSAID,Rx,Pain and inflammation precautions apply
+Voltaren,Diclofenac,50 mg,Tablet,NSAID,Rx,Pain and inflammation precautions apply
+Voltral,Diclofenac,50 mg,Tablet,NSAID,Rx,Pain and inflammation precautions apply
+Tramal,Tramadol,50 mg,Capsule,Opioid Analgesic,Rx,Controlled medicine
+Ultram,Tramadol,50 mg,Tablet,Opioid Analgesic,Rx,Controlled medicine
+Risek,Omeprazole,20 mg,Capsule,Proton Pump Inhibitor,OTC,Acidity and GERD
+Losec,Omeprazole,20 mg,Capsule,Proton Pump Inhibitor,OTC,Acidity and GERD
+Nexium,Esomeprazole,20 mg,Tablet,Proton Pump Inhibitor,Rx,Acidity and GERD
+Nexium,Esomeprazole,40 mg,Tablet,Proton Pump Inhibitor,Rx,Acidity and GERD
+Pantop,Pantoprazole,40 mg,Tablet,Proton Pump Inhibitor,Rx,Acidity and GERD
+Gaviscon,Alginate + Antacid,10 ml,Suspension,Antacid,OTC,Heartburn and indigestion
+Motilium,Domperidone,10 mg,Tablet,Antiemetic,Rx,Nausea precautions apply
+Buscopan,Hyoscine Butylbromide,10 mg,Tablet,Antispasmodic,OTC,Abdominal cramps
+Imodium,Loperamide,2 mg,Capsule,Antidiarrheal,OTC,Diarrhea use cautiously
+ORSL,Oral Rehydration Salts,1 sachet,Sachet,Oral Rehydration,OTC,Dehydration support
+Ventolin,Salbutamol,100 mcg,Inhaler,Bronchodilator,Rx,Asthma relief inhaler
+Asmalin,Salbutamol,2 mg/5 ml,Syrup,Bronchodilator,Rx,Bronchodilator syrup
+Singulair,Montelukast,10 mg,Tablet,Leukotriene Receptor Antagonist,Rx,Allergy and asthma prescription only
+Zyrtec,Cetirizine,10 mg,Tablet,Antihistamine,OTC,Allergy relief may cause drowsiness
+Zyrtec,Cetirizine,5 mg/5 ml,Syrup,Antihistamine,OTC,Pediatric allergy relief
+Telfast,Fexofenadine,120 mg,Tablet,Antihistamine,OTC,Allergy relief
+Telfast,Fexofenadine,180 mg,Tablet,Antihistamine,Rx,Allergy relief
+Claritin,Loratadine,10 mg,Tablet,Antihistamine,OTC,Allergy relief
+Avil,Pheniramine,25 mg,Tablet,Antihistamine,OTC,May cause drowsiness
+Benadryl,Diphenhydramine,12.5 mg/5 ml,Syrup,Antihistamine,OTC,May cause drowsiness
+Neurobion,Vitamin B Complex,Tablet,Supplement,OTC,Vitamin supplement
+Surbex Z,Multivitamin + Zinc,Tablet,Supplement,OTC,Vitamin and zinc supplement
+Redoxon,Vitamin C,1000 mg,Effervescent,Supplement,OTC,Vitamin C supplement
+Fefol,Iron + Folic Acid,1 cap,Capsule,Supplement,OTC,Iron and folate supplement
+Calcium Sandoz,Calcium,500 mg,Effervescent,Supplement,OTC,Calcium supplement
+Glucophage,Metformin,500 mg,Tablet,Antidiabetic,Rx,Diabetes medicine
+Glucophage,Metformin,850 mg,Tablet,Antidiabetic,Rx,Diabetes medicine
+Amaryl,Glimepiride,1 mg,Tablet,Antidiabetic,Rx,Diabetes medicine
+Amaryl,Glimepiride,2 mg,Tablet,Antidiabetic,Rx,Diabetes medicine
+Norvasc,Amlodipine,5 mg,Tablet,Antihypertensive,Rx,Blood pressure medicine
+Norvasc,Amlodipine,10 mg,Tablet,Antihypertensive,Rx,Blood pressure medicine
+Concor,Bisoprolol,2.5 mg,Tablet,Beta Blocker,Rx,Blood pressure medicine
+Concor,Bisoprolol,5 mg,Tablet,Beta Blocker,Rx,Blood pressure medicine
+Lipitor,Atorvastatin,10 mg,Tablet,Statin,Rx,Cholesterol medicine
+Lipitor,Atorvastatin,20 mg,Tablet,Statin,Rx,Cholesterol medicine
+Crestor,Rosuvastatin,10 mg,Tablet,Statin,Rx,Cholesterol medicine
+Loprin,Aspirin,75 mg,Tablet,Antiplatelet,Rx,Blood thinner
+Cardispin,Aspirin,75 mg,Tablet,Antiplatelet,Rx,Blood thinner
+Plavix,Clopidogrel,75 mg,Tablet,Antiplatelet,Rx,Blood thinner
+Augmentin,Amoxicillin + Clavulanate,625 mg,Tablet,Antibiotic,Rx,Antibiotic prescription only
+Amoxil,Amoxicillin,500 mg,Capsule,Antibiotic,Rx,Antibiotic prescription only
+Amoxil,Amoxicillin,250 mg/5 ml,Suspension,Antibiotic,Rx,Antibiotic prescription only
+Keflex,Cephalexin,500 mg,Capsule,Antibiotic,Rx,Antibiotic prescription only
+Zithromax,Azithromycin,500 mg,Tablet,Antibiotic,Rx,Antibiotic prescription only
+Zithromax,Azithromycin,200 mg/5 ml,Suspension,Antibiotic,Rx,Antibiotic prescription only
+Flagyl,Metronidazole,400 mg,Tablet,Antibiotic and Antiprotozoal,Rx,Prescription only
+Septran,Co-trimoxazole,800/160 mg,Tablet,Antibiotic,Rx,Prescription only
+Ciprobay,Ciprofloxacin,500 mg,Tablet,Antibiotic,Rx,Prescription only
+Doxycycline,Doxycycline,100 mg,Capsule,Antibiotic,Rx,Prescription only
+Diflucan,Fluconazole,150 mg,Capsule,Antifungal,Rx,Prescription only
+Canesten,Clotrimazole,1 %,Cream,Antifungal,OTC,Topical antifungal
+Fucidin,Fusidic Acid,2 %,Cream,Topical Antibiotic,Rx,Topical antibiotic
+Betnovate,Betamethasone,0.1 %,Cream,Topical Steroid,Rx,Topical steroid
+Deltacortril,Prednisolone,5 mg,Tablet,Corticosteroid,Rx,Steroid prescription only
+Serc,Betahistine,16 mg,Tablet,Antivertigo,Rx,Vertigo prescription only
+Xanax,Alprazolam,0.5 mg,Tablet,Benzodiazepine,Rx,Controlled medicine
+Valium,Diazepam,5 mg,Tablet,Benzodiazepine,Rx,Controlled medicine
+Neurontin,Gabapentin,300 mg,Capsule,Neuropathic Pain Agent,Rx,Prescription only
+Lyrica,Pregabalin,75 mg,Capsule,Neuropathic Pain Agent,Rx,Prescription only
+Lyrica,Pregabalin,150 mg,Capsule,Neuropathic Pain Agent,Rx,Prescription only
+Zovirax,Acyclovir,5 %,Cream,Antiviral,OTC,Topical antiviral
+Acyclovir,Acyclovir,400 mg,Tablet,Antiviral,Rx,Prescription only
+Nizoral,Ketoconazole,2 %,Shampoo,Antifungal,OTC,Antifungal shampoo
+Gravinate,Dimenhydrinate,50 mg,Tablet,Antiemetic,OTC,Nausea and motion sickness
