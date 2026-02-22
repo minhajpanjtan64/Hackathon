@@ -153,9 +153,6 @@ def groq_patient_sections(
     language: str,
     model: str = DEFAULT_GROQ_MODEL,
 ) -> Dict[str, str]:
-    """
-    Returns STRICT JSON with markdown strings for each tab so UI never goes blank.
-    """
     client = get_groq_client()
     if client is None:
         raise RuntimeError("Groq not configured. Add GROQ_API_KEY in Space Settings → Secrets.")
@@ -347,7 +344,7 @@ def df_to_markdown_table(df: pd.DataFrame) -> str:
 
 
 # -----------------------------
-# Main handler
+# Main handler (with progress + status output)
 # -----------------------------
 def analyze(
     image,
@@ -356,31 +353,36 @@ def analyze(
     language: str,
     model: str,
     show_advanced: bool,
+    progress=gr.Progress(track_tqdm=False),
 ):
+    progress(0.02, desc="Starting...")
+
     db = load_db()
 
     ocr_items: List[Tuple[str, float]] = []
     if input_mode == "Upload Image (OCR)":
         if image is None:
-            return ("Upload an image first.", "", "", "", "", "", "")
+            return ("Upload an image first.", "", "", "", "", "", "", "Upload an image and click Analyze.")
         pil_img = Image.fromarray(image.astype("uint8")) if isinstance(image, np.ndarray) else image
         if not isinstance(pil_img, Image.Image):
             pil_img = Image.open(pil_img)
 
+        progress(0.15, desc="Reading text from image (OCR)...")
         try:
             ocr_items = run_ocr(pil_img)
         except Exception as e:
-            return (f"### OCR error\n{e}", "", "", "", "", "", "")
-
+            return (f"### OCR error\n{e}", "", "", "", "", "", "", "OCR failed. Try typed mode.")
         evidence = ocr_join(ocr_items)
         ocr_conf = overall_confidence(ocr_items)
     else:
+        progress(0.15, desc="Preparing typed input...")
         evidence = (typed_name or "").strip()
         ocr_conf = 0.0
 
     if not evidence.strip():
-        return ("Please provide an image or type a medicine name.", "", "", "", "", "", "")
+        return ("Please provide an image or type a medicine name.", "", "", "", "", "", "", "No input provided.")
 
+    progress(0.35, desc="Checking expiry, batch and strength...")
     pack = parse_pack_fields(evidence)
     expiry_status, batch_status, strength_status = packaging_status(
         pack.get("expiry_guess", ""),
@@ -410,12 +412,13 @@ def analyze(
             f"(match score {ds_score}/100)\n"
         )
 
+    progress(0.55, desc="Extracting medicine information (AI)...")
     llm_error = ""
     facts: Dict[str, object] = {}
     sections: Dict[str, str] = {}
-
     try:
         facts = groq_extract_facts(input_text=evidence, preferred_language=language, model=model)
+        progress(0.78, desc="Writing patient-friendly guidance...")
         sections = groq_patient_sections(
             facts=facts,
             expiry_status=expiry_status,
@@ -427,7 +430,7 @@ def analyze(
     except Exception as e:
         llm_error = str(e)
 
-    # Dataset substitutes using extracted facts
+    progress(0.85, desc="Finding alternatives...")
     api_for_ds = ""
     strength_for_ds = ""
     form_for_ds = ""
@@ -441,12 +444,11 @@ def analyze(
     ds_subs = dataset_substitutes(db, api_for_ds, strength_for_ds, form_for_ds, top_k=8)
     ds_subs_md = df_to_markdown_table(ds_subs)
 
-    # Summary
-    one_line = sections.get("short_summary_line", "").strip()
+    one_line = (sections.get("short_summary_line") or "").strip()
     if not one_line and ds_row is not None:
         one_line = f"{ds_row.get('brand_name','')} — {ds_row.get('active_ingredient','')} — {ds_row.get('strength','')}"
     if not one_line:
-        one_line = "Medicine summary will appear here."
+        one_line = "Summary will appear here."
 
     summary_md = (
         "## DawaCheck PK\n"
@@ -460,31 +462,23 @@ def analyze(
     ).strip()
 
     if llm_error:
-        ingredients_md = f"### AI not available\n{llm_error}\n\n_(Ingredients/uses/safety need Groq to be enabled.)_"
+        ingredients_md = f"### AI not available\n{llm_error}\n\n_(Enable GROQ_API_KEY in Space Secrets.)_"
         safety_md = ""
         uses_md = ""
         how_md = ""
         alternatives_md = f"### Alternatives (Dataset examples)\n{ds_subs_md}"
+        status_line = "Done (without AI). Add GROQ_API_KEY for full results."
     else:
-        ingredients_md = sections.get("ingredients_md", "").strip()
-        safety_md = sections.get("safety_md", "").strip()
-        uses_md = sections.get("uses_md", "").strip()
-        how_md = sections.get("how_md", "").strip()
-
+        ingredients_md = (sections.get("ingredients_md") or "").strip() or "No ingredient information returned."
+        safety_md = (sections.get("safety_md") or "").strip() or "No safety information returned."
+        uses_md = (sections.get("uses_md") or "").strip() or "No uses returned."
+        how_md = (sections.get("how_md") or "").strip() or "Follow the label or your pharmacist/doctor."
         alternatives_md = (
-            (sections.get("alternatives_md", "").strip() or "")
+            ((sections.get("alternatives_md") or "").strip() or "")
             + "\n\n### Alternatives (Dataset examples)\n"
             + ds_subs_md
         ).strip()
-
-        if not ingredients_md:
-            ingredients_md = "No ingredient information returned. Try a clearer photo or typed mode."
-        if not safety_md:
-            safety_md = "No safety information returned."
-        if not uses_md:
-            uses_md = "No uses returned."
-        if not how_md:
-            how_md = "Follow the label or your pharmacist/doctor. Do not exceed the stated amount."
+        status_line = "Done. Check the tabs for details."
 
     advanced_md = ""
     if show_advanced:
@@ -496,7 +490,8 @@ def analyze(
             "```\n"
         )
 
-    return summary_md, ingredients_md, safety_md, uses_md, how_md, alternatives_md, advanced_md
+    progress(1.0, desc="Done.")
+    return summary_md, ingredients_md, safety_md, uses_md, how_md, alternatives_md, advanced_md, status_line
 
 
 # -----------------------------
@@ -515,6 +510,10 @@ css = """
 .dc-header { padding: 12px 14px; border-radius: 12px; }
 .dc-card { padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(125,125,125,0.25); }
 .dc-small { font-size: 0.92rem; opacity: 0.9; }
+
+/* Make tabs wrap so they don't go into the "..." overflow menu */
+.gradio-container .tab-nav { flex-wrap: wrap !important; }
+.gradio-container .tab-nav button { margin-bottom: 6px !important; }
 """
 
 with gr.Blocks(title=APP_TITLE, theme=gr.themes.Soft(), css=css) as demo:
@@ -560,8 +559,22 @@ with gr.Blocks(title=APP_TITLE, theme=gr.themes.Soft(), css=css) as demo:
             show_advanced = gr.Checkbox(value=False, label="Show Advanced (OCR text)")
 
             run_btn = gr.Button("Analyze", variant="primary")
+            status_md = gr.Markdown("Ready.", elem_classes=["dc-card"])
 
-        with gr.Column(scale=1):
+            gr.Markdown(
+                """
+<details class="dc-card"><summary><b>Tips for a better scan</b></summary>
+<ul>
+  <li>Take a close photo in good light</li>
+  <li>Avoid glare (tilt slightly)</li>
+  <li>Keep text straight and readable</li>
+  <li>If OCR fails, switch to “Type Medicine Name”</li>
+</ul>
+</details>
+                """
+            )
+
+        with gr.Column(scale=2):
             gr.Markdown("### Step 2: Results")
 
             with gr.Tabs():
@@ -573,7 +586,7 @@ with gr.Blocks(title=APP_TITLE, theme=gr.themes.Soft(), css=css) as demo:
                     out_safety = gr.Markdown()
                 with gr.Tab("Uses"):
                     out_uses = gr.Markdown()
-                with gr.Tab("How to take"):
+                with gr.Tab("How-to"):
                     out_how = gr.Markdown()
                 with gr.Tab("Alternatives"):
                     out_alts = gr.Markdown()
@@ -583,7 +596,8 @@ with gr.Blocks(title=APP_TITLE, theme=gr.themes.Soft(), css=css) as demo:
     run_btn.click(
         fn=analyze,
         inputs=[image, typed_name, input_mode, language, model, show_advanced],
-        outputs=[out_summary, out_ingredients, out_safety, out_uses, out_how, out_alts, out_adv],
+        outputs=[out_summary, out_ingredients, out_safety, out_uses, out_how, out_alts, out_adv, status_md],
+        show_progress="full",
     )
 
     gr.Markdown(
