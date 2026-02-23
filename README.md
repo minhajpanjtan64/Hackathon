@@ -47,52 +47,8 @@ DawaCheck AI is a patient-friendly web app that helps you **understand a medicin
 - **Dataset:** CSV-based (local) for optional brand examples
 - **Language Support:** English, Roman Urdu, اردو (output language preference)
 
-## Setup (Local)
 
-### 1) Clone and install
-```bash
-git clone https://github.com/minhajpanjtan64/Hackathon.git
-cd Hackathon
-pip install -r requirements.txt
-```
 
-### 2) Add Groq API key
-Set environment variable:
-```bash
-export GROQ_API_KEY="YOUR_KEY"
-```
 
-On Windows (PowerShell):
-```powershell
-setx GROQ_API_KEY "YOUR_KEY"
-```
 
-### 3) Run
-```bash
-python app.py
-```
 
-## Hugging Face Space setup
-
-1. Add `GROQ_API_KEY` in **Space → Settings → Secrets**
-2. Push code to the Space repo (or connect via git)
-3. Space will build and deploy automatically
-
-## Important safety notes
-
-- This app provides **educational information only** and is **not medical advice**.
-- It does **not** replace a doctor or pharmacist.
-- Do **not** rely on this app for dosing schedules or diagnosis.
-- Always verify medicine identity and expiry before use.
-- If the medicine may be an antibiotic or prescription-only drug, use it **only if prescribed**.
-
-## Roadmap / Future improvements
-
-- Better OCR quality checks (blur detection, rotation, cropping hints)
-- More robust ingredient parsing (multi-ingredient packs, salt forms)
-- Stronger dataset normalization + verified sources for brands
-- Optional barcode/QR scanning for improved identification
-
-## License
-
-Add your preferred license here (MIT / Apache-2.0 / etc.). If you want, tell me which license you prefer and I’ll format it properly.
