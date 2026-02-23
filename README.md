@@ -1,5 +1,5 @@
 # Hackathon
-# DawaCheck AI (PK) — Medicine Scanner & Safety Guide
+# DawaCheck AI (PK) — Medicine Scanner & Substiute guide
 
 DawaCheck AI is a patient-friendly web app that helps you **understand a medicine** by scanning its packaging (OCR) or by typing the medicine name. It summarizes the **active ingredients**, highlights key **warnings**, checks for **expiry/batch/strength** text on the pack, and suggests **safe alternatives** (LLM-first). The app is designed for educational use and quick verification—especially helpful for patients, caregivers, and students.
 
